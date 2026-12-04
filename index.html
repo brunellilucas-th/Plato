@@ -226,7 +226,7 @@ details.q summary{min-height:36px;display:flex;align-items:center;font-weight:70
 
 <script>
 {
-const START_KG=74.6,APP_VERSION='4',CACHE='plato';
+const START_KG=74.6,APP_VERSION='5',CACHE='plato';
 const GR={lacteo:'Infusión / lácteo',hidrato:'Hidratos',proteina:'Proteínas',fruta:'Fruta',vegetal:'Vegetales',grasa:'Grasas',bebida:'Bebida',suplemento:'Suplemento',libre:'Condimento / libre',extra:'Fuera del plan'};
 // opción del plan: [nombre, gramos, kcal, prot, hidr, grasa]
 const O={
@@ -354,7 +354,9 @@ const LBL={ok:'✓',falta:'falta',poco:'poco',excede:'de más',evitar:'evitar',f
 const pillTxt=x=>x.noc?`Hidratos a la noche · ${r0(x.k)} kcal`:x.grp==='extra'?`Fuera del plan · ${r0(x.k)} kcal`:x.grp==='grasa'&&x.gs?`${GR[x.grp]} ${r0(x.k)}/${r0(x.tk)} kcal${x.st==='ok'?' ✓':''}`:x.gs&&x.t?`${GR[x.grp]} ${r0(x.gs)}/${r0(x.t)} g${x.st==='ok'?' ✓':''}`:`${GR[x.grp]} ${LBL[x.st]}`;
 
 // ---------- vista Hoy ----------
-let cur=ymd(new Date());
+const START='2026-12-04';// el registro arranca el 4 de diciembre de 2026
+const lastDay=()=>{const t=ymd(new Date());return t<START?START:t};
+let cur=lastDay();
 function ring(k,T){const pct=T?k/T:0,R=50,C=2*Math.PI*R;const over=k>T*1.1;
   $('#ring').innerHTML=`<circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--leaf2)" stroke-width="12"/>
   <circle cx="60" cy="60" r="${R}" fill="none" stroke="${over?'var(--bad)':'var(--leaf)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*Math.min(pct,1)} ${C}" transform="rotate(-90 60 60)"/>
@@ -364,9 +366,9 @@ function ring(k,T){const pct=T?k/T:0,R=50,C=2*Math.PI*R;const over=k>T*1.1;
 function bar(l,v,T){const w=T?Math.min(v/T*100,100):0;return `<div class="bar"><span><b>${l}</b></span><div class="trk"><i class="${v>T*1.15?'over':''}" style="width:${w}%"></i></div><span class="num">${r0(v)} de ${r0(T)} g</span></div>`}
 function renderDay(){
   const d=parseY(cur),today=ymd(new Date());
-  $('#dTitle').textContent=cur===today?'Hoy':cur===ymd(new Date(Date.now()-864e5))?'Ayer':DIAS[d.getDay()][0].toUpperCase()+DIAS[d.getDay()].slice(1);
+  $('#dTitle').textContent=cur===START&&today<START?'Arranca mañana':cur===today?'Hoy':cur===ymd(new Date(Date.now()-864e5))?'Ayer':DIAS[d.getDay()][0].toUpperCase()+DIAS[d.getDay()].slice(1);
   $('#dSub').textContent=`${DIAS[d.getDay()]} ${d.getDate()} de ${MES[d.getMonth()]}`;
-  $('#next').disabled=cur>=today;
+  $('#next').disabled=cur>=lastDay();$('#prev').disabled=cur<=START;
   const day=getDay(cur);const t=dayTot(day),T=dayTarget();
   ring(t.k,T.k);
   $('#macros').innerHTML=bar('Proteínas',t.p,T.p)+bar('Hidratos',t.c,T.c)+bar('Grasas',t.f,T.f);
@@ -491,14 +493,15 @@ function renderPlan(){
 // ---------- historial ----------
 let weights=null;
 function renderHist(){
-  let list=LS.keys().map(k=>LS.get(k)).filter(Boolean);
+  let list=LS.keys().map(k=>LS.get(k)).filter(d=>d&&d.date>=START);
   for(const d of Object.values(days))if(!list.find(x=>x.date===d.date))list.push(d);
-  list=list.map(d=>days[d.date]||d).filter(d=>d.entries&&d.entries.length||d.water).sort((a,b)=>b.date<a.date?-1:1);
+  list=list.map(d=>days[d.date]||d).filter(d=>d.date>=START).filter(d=>d.entries&&d.entries.length||d.water).sort((a,b)=>b.date<a.date?-1:1);
   const T=dayTarget().k;
   $('#hList').innerHTML=list.length?list.map(d=>{const dt=parseY(d.date);const k=dayTot(d).k;
     return `<div class="hrow"><button data-go="${esc(d.date)}">${DIAS[dt.getDay()].slice(0,3)} ${dt.getDate()}/${dt.getMonth()+1}</button><span class="num">${r0(k)} kcal</span><span class="pill ${k>T*1.1?'fuera':k<T*.8?'poco':'ok'}">${k>T*1.1?'de más':k<T*.8?'bajo':'en plan'}</span></div>`}).join(''):'<div class="mute" style="margin-top:8px">Todavía no hay días registrados.</div>';
   const s=$('#hChart');const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const n=14,pad=30,bw=(W-pad)/n;const max=Math.max(T*1.4,...list.map(d=>dayTot(d).k));
-    let h='';for(let i=0;i<n;i++){const dt=new Date();dt.setDate(dt.getDate()-(n-1-i));const k=ymd(dt);const d=list.find(x=>x.date===k);const v=d?dayTot(d).k:0;const bh=(H-34)*v/max;
+    const end=parseY(lastDay());const st=new Date(end);st.setDate(st.getDate()-(n-1));const first=parseY(START)>st?parseY(START):st;
+    let h='';for(let i=0;i<n;i++){const dt=new Date(first);dt.setDate(first.getDate()+i);const k=ymd(dt);const d=list.find(x=>x.date===k);const v=d?dayTot(d).k:0;const bh=(H-34)*v/max;
       h+=`<rect x="${pad+i*bw+3}" y="${H-20-bh}" width="${Math.max(bw-6,2)}" height="${bh}" rx="4" fill="${v>T*1.15?'#c9472a':'#5f9b45'}"/>`;
       if(W>=520||i%2===1)h+=`<text x="${pad+i*bw+bw/2}" y="${H-5}" text-anchor="middle" font-size="11" fill="#66745f">${dt.getDate()}</text>`}
     const y=H-20-(H-34)*T/max;h+=`<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" stroke="#1d2a1f" stroke-dasharray="4 4" opacity=".5"/><text x="0" y="${y+4}" font-size="11" fill="#66745f">${r0(T)}</text>`;s.innerHTML=h};
@@ -565,8 +568,8 @@ $('#sheet').addEventListener('change',e=>{if(!S)return;if(e.target.id==='sHora')
 $('#hAll').onclick=()=>{readEds();S.hh=$('#sHora').value||S.hh;for(const i of S.items)i.h=S.hh;renderSheet();toast('Hora '+S.hh+' para todos los alimentos')};
 $('#addRow').onclick=()=>{readEds();S.items.push({n:'',g:0,grp:'extra',k:0,p:0,c:0,f:0,h:S.hh});renderSheet();const l=document.querySelectorAll('#sOther [data-f=n]');l[l.length-1]?.focus()};
 $('#crea').addEventListener('change',e=>{const day=getDay(cur);day.creatina=e.target.checked;saveDay(cur)});
-$('#prev').onclick=()=>{const d=parseY(cur);d.setDate(d.getDate()-1);cur=ymd(d);refresh()};
-$('#next').onclick=()=>{const d=parseY(cur);d.setDate(d.getDate()+1);if(ymd(d)<=ymd(new Date())){cur=ymd(d);refresh()}};
+$('#prev').onclick=()=>{const d=parseY(cur);d.setDate(d.getDate()-1);if(ymd(d)>=START){cur=ymd(d);refresh()}};
+$('#next').onclick=()=>{const d=parseY(cur);d.setDate(d.getDate()+1);if(ymd(d)<=lastDay()){cur=ymd(d);refresh()}};
 $('#sClose').onclick=()=>closeSheet();$('#saveTop').onclick=saveMeal;$('#saveBtn').onclick=saveMeal;$('#delBtn').onclick=clearMeal;$('#wSave').onclick=saveWeight;
 $('#updBtn').onclick=e=>update(e.currentTarget,false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S)closeSheet()});
