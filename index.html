@@ -80,7 +80,13 @@ input[type=text],input[type=number],textarea,select{width:100%;min-height:44px;b
 textarea{min-height:64px;resize:vertical}
 label.f{display:block;font-weight:700;font-size:14px;margin:14px 0 4px}
 .ed2{display:grid;grid-template-columns:minmax(0,1fr) 84px 44px;gap:6px;align-items:center;margin-top:8px}
-.ed2 .k{grid-column:1/4;font-size:13px;color:var(--mute)}
+.ed2 .r2{grid-column:1/4;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ed2 .k{flex:1;font-size:13px;color:var(--mute);min-width:150px}
+.hr{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--mute);font-weight:700}
+.hr input,.htop input{width:124px!important;min-height:38px;padding:4px 8px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+.htop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:14px;font-weight:700}
+.mt .hora{display:block;font-size:13px;font-weight:700;color:var(--leaf-d);margin-top:2px}
+.mt .hora.tarde{color:var(--warn)}
 .ed2 select{grid-column:1/4;min-height:38px;font-size:14px}
 .ed2 .x{min-height:44px;border:0;border-radius:12px;background:var(--bad2);color:var(--bad);font-weight:800}
 .gin{position:relative}.gin span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:14px;pointer-events:none}
@@ -175,6 +181,12 @@ details.q summary{min-height:36px;display:flex;align-items:center;font-weight:70
       <button class="btn" id="updBtn" style="margin-top:10px;width:100%">Actualizar la app</button>
     </div>
     <div class="card">
+      <strong style="font-size:18px">Horarios de comida</strong>
+      <p class="mute" style="margin:6px 0 0">A qué hora querés hacer cada comida. La app te marca si comiste en horario (±30 minutos) o tarde.</p>
+      <div class="tgrid" id="hEdit"></div>
+      <button class="btn ghost" id="hReset" style="margin-top:12px">Volver a los horarios sugeridos</button>
+    </div>
+    <div class="card">
       <strong style="font-size:18px">Gramos por comida</strong>
       <p class="mute" style="margin:6px 0 0">Cuántos gramos (en cocido) querés de cada tipo de alimento en cada comida. De acá salen las calorías objetivo y las recetas. Las grasas se comparan por equivalencia: 5 g de aceite = 1 cdita = 5 almendras = 10 aceitunas.</p>
       <div id="tEdit"></div>
@@ -199,6 +211,7 @@ details.q summary{min-height:36px;display:flex;align-items:center;font-weight:70
   <div class="panel">
     <div class="sbar"><button class="btn ghost" id="sClose">← Volver</button><h3 id="sTitle">Comida</h3><button class="btn" id="saveTop">Guardar</button></div>
     <div class="sum" id="sSum"></div>
+    <div class="htop"><span>Hora de esta comida</span><input type="time" id="sHora" aria-label="Hora de esta comida"><button class="btn alt" id="hAll" style="min-height:38px">Poner a todos</button><span class="mute" id="hObj"></span></div>
     <div id="sPlanHint" class="note"></div>
     <div id="sGroups"></div>
     <section class="gs"><div class="gh"><strong>Otros alimentos</strong></div><div class="note">Bebidas, condimentos o cosas fuera del plan.</div><div id="sOther"></div>
@@ -213,7 +226,7 @@ details.q summary{min-height:36px;display:flex;align-items:center;font-weight:70
 
 <script>
 {
-const START_KG=74.6,APP_VERSION='3',CACHE='plato';
+const START_KG=74.6,APP_VERSION='4',CACHE='plato';
 const GR={lacteo:'Infusión / lácteo',hidrato:'Hidratos',proteina:'Proteínas',fruta:'Fruta',vegetal:'Vegetales',grasa:'Grasas',bebida:'Bebida',suplemento:'Suplemento',libre:'Condimento / libre',extra:'Fuera del plan'};
 // opción del plan: [nombre, gramos, kcal, prot, hidr, grasa]
 const O={
@@ -262,6 +275,17 @@ const FOODS=[
 ];
 const DEF_T={desayuno:{lacteo:100,hidrato:30,proteina:90,fruta:100},almuerzo:{hidrato:100,proteina:180,vegetal:200,grasa:5},merienda:{lacteo:100,hidrato:30,proteina:90,fruta:100},col_t:{proteina:30,fruta:100},cena:{proteina:180,vegetal:200,grasa:5}};
 const TOL={lacteo:[0,99],vegetal:[.6,3]};
+const DEF_H={desayuno:'08:00',col_m:'10:30',almuerzo:'13:00',merienda:'17:00',col_t:'19:00',cena:'21:30'};
+let HR=(()=>{try{return JSON.parse(localStorage.getItem('mp:horas'))||{}}catch(e){return{}}})();
+const hTgt=m=>HR[m]||DEF_H[m];
+const setH=(m,v)=>{HR[m]=v;try{localStorage.setItem('mp:horas',JSON.stringify(HR))}catch(e){}};
+const toMin=h=>{const m=/^(\d{1,2}):(\d{2})/.exec(h||'');return m?+m[1]*60+ +m[2]:null};
+const nowHM=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const fmtDiff=d=>{const a=Math.abs(d);return (a>=60?Math.floor(a/60)+' h '+(a%60?a%60+' min':''):a+' min').trim()};
+const TOLH=30;
+// hora en que se comió una comida = la del primer alimento
+const mealHour=items=>{const hs=items.map(i=>i.h).filter(h=>toMin(h)!=null).sort();return hs.length?{a:hs[0],z:hs[hs.length-1]}:null};
+function hourStatus(mId,items){const mh=mealHour(items);if(!mh)return null;const d=toMin(mh.a)-toMin(hTgt(mId));return{...mh,d,ok:Math.abs(d)<=TOLH}}
 let TG=(()=>{try{return JSON.parse(localStorage.getItem('mp:targets'))||{}}catch(e){return{}}})();
 const tgt=(m,g)=>{const v=TG[m]&&TG[m][g];return v!=null?+v:(DEF_T[m]&&DEF_T[m][g])||0};
 const setTgt=(m,g,v)=>{TG[m]=TG[m]||{};TG[m][g]=Math.max(0,+v||0);try{localStorage.setItem('mp:targets',JSON.stringify(TG))}catch(e){}};
@@ -295,6 +319,7 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const parseY=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const uid4=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const defH=()=>S&&cur===ymd(new Date())?(S.hh||nowHM()):(S&&S.hh)||hTgt(S?S.meal:'almuerzo');
 const findFood=n=>{const q=String(n||'').trim().toLowerCase();return q?FOODS.find(f=>f[0].toLowerCase()===q):null};
 const setBase=(i,k,p,c,f,per)=>{i.b=[k/per,p/per,c/per,f/per]};
 const calc=i=>{if(!i.b)return;const g=+i.g||0;i.k=i.b[0]*g;i.p=i.b[1]*g;i.c=i.b[2]*g;i.f=i.b[3]*g};
@@ -347,7 +372,9 @@ function renderDay(){
   $('#macros').innerHTML=bar('Proteínas',t.p,T.p)+bar('Hidratos',t.c,T.c)+bar('Grasas',t.f,T.f);
   $('#meals').innerHTML=MEALS.map(m=>{const items=mealItems(day,m.id);const k=sumI(items).k,MT=mealTarget(m).k;const ev=evalMeal(m,items);
     const pills=items.length?ev.map(x=>`<span class="pill ${x.st}">${esc(pillTxt(x))}</span>`).join(''):'';
-    return `<button class="mt" data-open="${m.id}"><span><b>${esc(m.n)}</b><span class="sub">${esc(m.sub)}</span></span>
+    const hs=hourStatus(m.id,items);
+    const hora=hs?`<span class="hora ${hs.ok?'':'tarde'}">🕒 ${hs.a}${hs.z!==hs.a?'–'+hs.z:''} · ${hs.ok?'en horario':fmtDiff(hs.d)+(hs.d>0?' tarde':' antes')}</span>`:`<span class="hora" style="color:var(--mute)">🕒 ${hTgt(m.id)}</span>`;
+    return `<button class="mt" data-open="${m.id}"><span><b>${esc(m.n)}</b><span class="sub">${esc(m.sub)}</span>${hora}</span>
       <span class="kc">${items.length?r0(k):'<span class="go">Cargar ›</span>'}${items.length?`<small>de ${MT?r0(MT):'0'} kcal</small>`:MT?`<small>objetivo ${r0(MT)} kcal</small>`:'<small>solo agua</small>'}</span>
       ${MT||items.length?`<span class="trk"><i class="${MT&&k>MT*1.15||(!MT&&k)?'over':''}" style="width:${MT?Math.min(k/MT*100,100):k?100:0}%"></i></span>`:''}
       ${pills?`<span class="pills">${pills}</span>`:''}</button>`}).join('');
@@ -361,7 +388,9 @@ let S=null;
 function openSheet(mealId,extra){
   const day=getDay(cur);const es=day.entries.filter(e=>e.meal===mealId);
   S={meal:mealId,items:JSON.parse(JSON.stringify(es.flatMap(e=>e.items))),desc:es.map(e=>e.desc).filter(Boolean).join(' · '),had:es.length>0};
-  if(extra)S.items.push(...extra);
+  const mh=mealHour(S.items);S.hh=mh?mh.a:(cur===ymd(new Date())?nowHM():hTgt(mealId));
+  if(extra){for(const i of extra)i.h=i.h||S.hh;S.items.push(...extra)}
+  $('#sHora').value=S.hh;$('#hObj').textContent='Tu horario: '+hTgt(mealId);
   $('#sDesc').value=S.desc;$('#sTitle').textContent=MEALS.find(m=>m.id===mealId).n;$('#delBtn').hidden=!S.had;$('#delBtn').textContent='Vaciar esta comida';
   renderSheet();$('#sheet').classList.add('on');$('#sheet').scrollTop=0;document.body.style.overflow='hidden';
   try{history.pushState({sheet:1},'')}catch(e){}
@@ -375,7 +404,8 @@ function rowHtml(i,n,withGrp){
     <div class="gin"><input type="number" value="${i.g?r0(i.g):''}" data-f="g" inputmode="decimal" aria-label="Gramos" placeholder="0"><span>g</span></div>
     <button class="x" data-rm="${n}" aria-label="Quitar">×</button>
     ${withGrp?`<select data-f="grp" aria-label="Tipo de alimento">${grpOpts}</select>`:''}
-    <span class="k">${i.b?`<b>${r0(i.k)} kcal</b> · P ${r1(i.p)} g · H ${r1(i.c)} g · G ${r1(i.f)} g`:i.n?'No está en la lista: elegí una opción para calcular calorías':''}</span></div>`}
+    <div class="r2"><label class="hr">🕒 <input type="time" data-f="h" value="${esc(i.h||'')}" aria-label="Hora en que lo comiste"></label>
+    <span class="k">${i.b?`<b>${r0(i.k)} kcal</b> · P ${r1(i.p)} g · H ${r1(i.c)} g · G ${r1(i.f)} g`:i.n?'No está en la lista: elegí una opción para calcular calorías':''}</span></div></div>`}
 function renderSheet(){
   const m=MEALS.find(x=>x.id===S.meal);const mi=MEALS.indexOf(m);
   const tot=sumI(S.items),MT=mealTarget(m);const ev=evalMeal(m,S.items);
@@ -394,10 +424,10 @@ function renderSheet(){
     ||'<section class="gs"><strong>En esta colación tu plan es solo agua.</strong><div class="note">Si comiste algo, cargalo en “Otros alimentos”.</div></section>');
   $('#sOther').innerHTML=S.items.map((i,n)=>mine.has(i.grp)?'':rowHtml(i,n,true)).join('');
 }
-function readEds(){for(const el of document.querySelectorAll('#sheet .ed2')){const i=S.items[+el.dataset.i];if(!i)continue;i.n=el.querySelector('[data-f=n]').value.trim();const sel=el.querySelector('[data-f=grp]');if(sel)i.grp=sel.value}}
+function readEds(){for(const el of document.querySelectorAll('#sheet .ed2')){const i=S.items[+el.dataset.i];if(!i)continue;i.n=el.querySelector('[data-f=n]').value.trim();const sel=el.querySelector('[data-f=grp]');if(sel)i.grp=sel.value;const h=el.querySelector('[data-f=h]');if(h)i.h=h.value}}
 function saveMeal(){
   readEds();S.desc=$('#sDesc').value.trim();const day=getDay(cur);
-  const items=S.items.filter(i=>i.n);const keepT=day.entries.find(e=>e.meal===S.meal);
+  const items=S.items.filter(i=>i.n);for(const i of items)if(!i.h)i.h=S.hh;const keepT=day.entries.find(e=>e.meal===S.meal);
   day.entries=day.entries.filter(e=>e.meal!==S.meal);
   if(items.length||S.desc)day.entries.push({id:keepT?keepT.id:uid4(),meal:S.meal,t:keepT?keepT.t:Date.now(),desc:S.desc,items});
   saveDay(cur);closeSheet();renderDay();toast('Guardado');
@@ -422,6 +452,11 @@ function renderSug(){
   const day=getDay(cur);const t=dayTot(day),T=dayTarget();const box=[];
   box.push(`<div class="card"><div class="row" style="justify-content:space-between"><strong>${cur===ymd(new Date())?'Hoy':'Ese día'} te ${T.k>=t.k?'quedan':'pasaste por'}</strong><span class="mute">según tus gramos del plan</span></div>
    <div class="row" style="gap:14px;margin-top:6px"><span><span style="font-size:24px;font-weight:800">${r0(Math.abs(T.k-t.k))}</span> kcal</span><span><b>${r0(Math.max(T.p-t.p,0))} g</b> de proteína</span><span><b>${r0(Math.max(T.c-t.c,0))} g</b> de hidratos</span><span><b>${r0(Math.max(T.f-t.f,0))} g</b> de grasas</span></div></div>`);
+  {const done=MEALS.map(m=>({m,hs:hourStatus(m.id,mealItems(day,m.id))})).filter(x=>x.hs);
+   if(done.length){const ok=done.filter(x=>x.hs.ok).length;
+    box.push(`<div class="card"><div class="row" style="justify-content:space-between"><strong>Horarios</strong><span class="pill ${ok===done.length?'ok':'poco'}">${ok} de ${done.length} en horario</span></div>
+     <ul style="margin:6px 0 0;padding-left:18px;font-size:15px">${done.map(x=>`<li>${esc(x.m.n)}: ${x.hs.a} (tu horario ${hTgt(x.m.id)})${x.hs.ok?' ✓':' · '+fmtDiff(x.hs.d)+(x.hs.d>0?' tarde':' antes')}</li>`).join('')}</ul>
+     <div class="note">Cuenta como “en horario” si empezaste dentro de ±${TOLH} minutos. Los horarios se cambian en Ajustes.</div></div>`)}}
   const todo=[];
   for(const m of MEALS){if(!m.groups.length)continue;const items=mealItems(day,m.id);const ev=evalMeal(m,items);
     const lines=ev.filter(x=>x.st==='falta'||x.st==='poco').map(x=>{const g=m.groups.find(y=>y.grp===x.grp);const T=groupTarget(m,g);
@@ -479,15 +514,18 @@ function saveWeight(){const kg=parseFloat(String($('#wkg').value).replace(',','.
 
 // ---------- ajustes ----------
 function renderAj(){$('#verTxt').textContent='versión '+APP_VERSION;
+  $('#hEdit').innerHTML=MEALS.map(m=>`<label for="h-${m.id}">${esc(m.n)}</label><input type="time" id="h-${m.id}" data-hm="${m.id}" value="${hTgt(m.id)}">`).join('');
   $('#tEdit').innerHTML=MEALS.filter(m=>m.groups.length).map(m=>`<h4 style="margin:14px 0 2px;color:var(--leaf-d)">${esc(m.n)} <span class="mute" style="font-weight:600">· ${r0(mealTarget(m).k)} kcal</span></h4><div class="tgrid">${m.groups.map(g=>`<label for="t-${m.id}-${g.grp}">${GR[g.grp]}</label><div class="gin"><input type="number" inputmode="decimal" id="t-${m.id}-${g.grp}" data-tm="${m.id}" data-tgg="${g.grp}" value="${tgt(m.id,g.grp)}"><span>g</span></div>`).join('')}</div>`).join('')}
 $('#tEdit').addEventListener('change',e=>{const d=e.target.dataset;if(d.tm){setTgt(d.tm,d.tgg,e.target.value);renderAj();toast('Guardado')}});
+$('#hEdit').addEventListener('change',e=>{const m=e.target.dataset.hm;if(m&&e.target.value){setH(m,e.target.value);toast('Horario guardado')}});
+$('#hReset').onclick=()=>{HR={};try{localStorage.removeItem('mp:horas')}catch(e){}renderAj();toast('Volviste a los horarios sugeridos')};
 $('#tReset').onclick=()=>{TG={};try{localStorage.removeItem('mp:targets')}catch(e){}renderAj();toast('Volviste a los gramos del plan')};
 $('#bkOut').onclick=()=>{const data={app:'plato',v:1,fecha:new Date().toISOString(),ls:{}};
   for(const k of Object.keys(localStorage))if(k.startsWith('mp:'))data.ls[k]=localStorage.getItem(k);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='mi-plato-copia-'+ymd(new Date())+'.json';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)};
 $('#bkIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text());if(d.app!=='plato')throw 0;for(const[k,v]of Object.entries(d.ls||{}))if(k.startsWith('mp:'))localStorage.setItem(k,v);
-    for(const k in days)delete days[k];weights=null;try{TG=JSON.parse(localStorage.getItem('mp:targets'))||{}}catch(x){TG={}}toast('Copia restaurada');show('Hoy')}
+    for(const k in days)delete days[k];weights=null;try{TG=JSON.parse(localStorage.getItem('mp:targets'))||{};HR=JSON.parse(localStorage.getItem('mp:horas'))||{}}catch(x){TG={};HR={}}toast('Copia restaurada');show('Hoy')}
   catch(x){toast('Ese archivo no es una copia de esta app')}});
 async function update(btn,silent){
   const label=btn&&btn.textContent;const busy=t=>{if(btn){btn.disabled=true;btn.textContent=t}};const reset=()=>{if(btn){btn.disabled=false;btn.textContent=label}};
@@ -511,19 +549,21 @@ document.addEventListener('click',e=>{
   else if(d.go){cur=d.go;show('Hoy')}
   else if(d.rt){rTab=d.rt;renderSug()}
   else if(d.load!=null){const r=RECIPES[+d.load];openSheet(rTab,recipeFor(r,rTab))}
-  else if(d.addg){readEds();S.items.push({n:'',g:0,grp:d.addg,k:0,p:0,c:0,f:0});renderSheet();const l=[...document.querySelectorAll(`#sheet .ed2 [list="fl-${d.addg}"]`)];l[l.length-1]?.focus()}
+  else if(d.addg){readEds();S.items.push({n:'',g:0,grp:d.addg,k:0,p:0,c:0,f:0,h:S.hh});renderSheet();const l=[...document.querySelectorAll(`#sheet .ed2 [list="fl-${d.addg}"]`)];l[l.length-1]?.focus()}
   else if(d.rm!=null){readEds();S.items.splice(+d.rm,1);renderSheet()}
-  else if(d.q){readEds();const[grp,mi,gi,k]=d.q.split('|');const o=MEALS[+mi].groups[+gi].opts[+k];const it={n:o[0],g:o[1],grp,k:o[2],p:o[3],c:o[4],f:o[5],src:'plan'};setBase(it,o[2],o[3],o[4],o[5],o[1]);S.items.push(it);renderSheet()}
+  else if(d.q){readEds();const[grp,mi,gi,k]=d.q.split('|');const o=MEALS[+mi].groups[+gi].opts[+k];const it={n:o[0],g:o[1],grp,k:o[2],p:o[3],c:o[4],f:o[5],src:'plan',h:S.hh};setBase(it,o[2],o[3],o[4],o[5],o[1]);S.items.push(it);renderSheet()}
 });
-$('#sheet').addEventListener('change',e=>{if(!S)return;const tg=e.target.dataset.tg;
+$('#sheet').addEventListener('change',e=>{if(!S)return;if(e.target.id==='sHora'){S.hh=e.target.value;readEds();for(const i of S.items)if(!i.h)i.h=S.hh;renderSheet();return}const tg=e.target.dataset.tg;
   if(tg){setTgt(S.meal,tg,e.target.value);readEds();renderSheet();return}
   const ed=e.target.closest('.ed2');if(!ed)return;const i=S.items[+ed.dataset.i];if(!i)return;const f=e.target.dataset.f;
   if(f==='g'){const g=parseFloat(String(e.target.value).replace(',','.'))||0;if(!i.b&&i.g>0&&i.k)setBase(i,i.k,i.p,i.c,i.f,i.g);i.g=g;calc(i)}
   else if(f==='n'){const fd=findFood(e.target.value);i.n=e.target.value.trim();if(fd){i.grp=fd[1];setBase(i,fd[3],fd[4],fd[5],fd[6],100);if(!i.g)i.g=fd[2];calc(i)}else{delete i.b;i.k=i.p=i.c=i.f=0}
     const sel=ed.querySelector('[data-f=grp]');if(sel&&fd)sel.value=fd[1]}
   else if(f==='grp'){i.grp=e.target.value}
+  else if(f==='h'){i.h=e.target.value;return}
   readEds();renderSheet()});
-$('#addRow').onclick=()=>{readEds();S.items.push({n:'',g:0,grp:'extra',k:0,p:0,c:0,f:0});renderSheet();const l=document.querySelectorAll('#sOther [data-f=n]');l[l.length-1]?.focus()};
+$('#hAll').onclick=()=>{readEds();S.hh=$('#sHora').value||S.hh;for(const i of S.items)i.h=S.hh;renderSheet();toast('Hora '+S.hh+' para todos los alimentos')};
+$('#addRow').onclick=()=>{readEds();S.items.push({n:'',g:0,grp:'extra',k:0,p:0,c:0,f:0,h:S.hh});renderSheet();const l=document.querySelectorAll('#sOther [data-f=n]');l[l.length-1]?.focus()};
 $('#crea').addEventListener('change',e=>{const day=getDay(cur);day.creatina=e.target.checked;saveDay(cur)});
 $('#prev').onclick=()=>{const d=parseY(cur);d.setDate(d.getDate()-1);cur=ymd(d);refresh()};
 $('#next').onclick=()=>{const d=parseY(cur);d.setDate(d.getDate()+1);if(ymd(d)<=ymd(new Date())){cur=ymd(d);refresh()}};
