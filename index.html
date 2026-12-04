@@ -228,7 +228,7 @@ details.q summary{min-height:36px;display:flex;align-items:center;font-weight:70
 
 <script>
 {
-const START_KG=74.6,APP_VERSION='6',CACHE='plato';
+const START_KG=74.6,APP_VERSION='7',CACHE='plato';
 const GR={lacteo:'Infusión / lácteo',hidrato:'Hidratos',proteina:'Proteínas',fruta:'Fruta',vegetal:'Vegetales',grasa:'Grasas',bebida:'Bebida',suplemento:'Suplemento',libre:'Condimento / libre',extra:'Fuera del plan'};
 // opción del plan: [nombre, gramos, kcal, prot, hidr, grasa]
 const O={
@@ -327,9 +327,24 @@ const UW={'manzana':['u',150],'banana':['u',120],'naranja':['u',180],'mandarina'
  'tomate':['u',120],'papa hervida o al horno':['u',150],'batata hervida o al horno':['u',200],'pan integral / pan negro':['rebanada',30],'yogur descremado':['pote',190],
  'palta':['cda',15],'semillas (chía, lino, girasol)':['cda',10],'mermelada light':['cda',15],'ricota magra':['cda',30],'queso untable descremado':['cda',15],
  'queso port salut light':['feta',30],'avena instantánea':['cda',10],'granola sin azúcar':['cda',10],'arroz integral cocido':['cda',33],'arroz blanco cocido':['cda',33],
- 'arroz yamaní cocido':['cda',33],'puré de papa sin manteca':['cda',33],'harina de arroz / maicena / premezcla':['cda',10],'nueces':['u',5],'frutillas':['u',12]};
+ 'arroz yamaní cocido':['cda',33],'puré de papa sin manteca':['cda',33],'harina de arroz / maicena / premezcla':['cda',10],'nueces':['u',5],'frutillas':['u',12],
+ 'pechuga de pollo cocida':['filet',150],'carne vacuna magra cocida (lomo, cuadril, peceto, nalga)':['bife',180],'carne picada magra cocida':['hamburguesa',90],
+ 'cerdo magro cocido (carré, solomillo)':['bife',150],'pavita sin piel cocida':['porción',180],'merluza cocida':['filet',150],'brótola cocida':['filet',150],
+ 'bacalao cocido':['filet',150],'salmón cocido':['porción',150],'atún al agua':['lata',120],'leche descremada':['taza',200],'té, mate o café (sin azúcar)':['taza',200],
+ 'fideos cocidos':['taza',140],'fideos sin tacc cocidos':['taza',140],'choclo cocido':['taza',150],'lentejas cocidas':['taza',180],'garbanzos cocidos':['taza',160],
+ 'porotos de soja cocidos':['taza',170],'copos de maíz sin azúcar':['taza',30],
+ 'brócoli cocido':['taza',90],'coliflor cocida':['taza',100],'zapallito cocido':['u',200],'calabaza cocida':['taza',200],'espinaca cocida':['taza',180],'acelga cocida':['taza',175],
+ 'berenjena cocida':['u',250],'champiñones':['u',18],'lechuga':['taza',50],'rúcula':['taza',20],'zanahoria':['u',80],'cebolla':['u',110],'pepino':['u',200],'morrón / ají':['u',150],
+ 'remolacha cocida':['u',100],'ensalada mixta de verdes':['taza',60],
+ 'uvas':['u',5],'ananá':['rodaja',50],'sandía':['rodaja',150],'melón':['rodaja',150],'jugo de naranja exprimido':['vaso',200],
+ 'mostaza':['cdita',5],'kétchup':['cda',15],'salsa de soja reducida en sodio':['cda',15],'limón / vinagre / aceto':['cda',15],
+ 'gaseosa light / agua saborizada sin azúcar':['vaso',250],'agua':['vaso',250]};
 function unitOf(name){const n=String(name||'');const m=/\(1 ([^=)]+?) = ([\d,\.]+) g\)/.exec(n);if(m)return[m[1].trim(),parseFloat(m[2].replace(',','.'))];return UW[n.trim().toLowerCase()]||null}
-const syncU=i=>{const uw=unitOf(i.n);if(uw&&i.g)i.u=Math.round(i.g/uw[1]*10)/10};
+// unidad de una opción del plan: "3 galletas de arroz" → 1 u = 9 g; sin número → 1 porción
+function planUnit(o){const t=o[0];const m=/^(\d+)/.exec(t);const lbl=/scoop/i.test(t)?'scoop':/cdita/i.test(t)?'cdita':/cda/i.test(t)?'cda':/feta/i.test(t)?'feta':/taza/i.test(t)?'taza':/lata/i.test(t)?'lata':/\+/.test(t)?'porción':'u';
+  if(m)return[ /\+/.test(t)?'porción':lbl, /\+/.test(t)?o[1]:o[1]/+m[1] ];return['porción',o[1]]}
+const uwOf=i=>i.uw||unitOf(i.n);
+const syncU=i=>{const uw=uwOf(i);if(uw&&i.g)i.u=Math.round(i.g/uw[1]*10)/10};
 const findFood=n=>{const q=String(n||'').trim().toLowerCase();return q?FOODS.find(f=>f[0].toLowerCase()===q):null};
 const setBase=(i,k,p,c,f,per)=>{i.b=[k/per,p/per,c/per,f/per]};
 const calc=i=>{if(!i.b)return;const g=+i.g||0;i.k=i.b[0]*g;i.p=i.b[1]*g;i.c=i.b[2]*g;i.f=i.b[3]*g};
@@ -413,18 +428,18 @@ function rowHtml(i,n,withGrp){
   const grpOpts=Object.entries(GR).map(([k,v])=>`<option value="${k}"${k===i.grp?' selected':''}>${v}</option>`).join('');
   return `<div class="ed2" data-i="${n}">
     <input type="text" value="${esc(i.n)}" data-f="n" list="${withGrp?'foods':'fl-'+i.grp}" aria-label="Alimento" placeholder="Escribí y elegí de la lista" autocomplete="off">
-    <div class="gin uin"><input type="number" value="${i.u?esc(i.u):''}" data-f="u" inputmode="decimal" step="any" aria-label="Unidades" placeholder="0"><span>${esc((unitOf(i.n)||['u'])[0])}</span></div>
+    <div class="gin uin"><input type="number" value="${i.u?esc(i.u):''}" data-f="u" inputmode="decimal" step="any" aria-label="Unidades" placeholder="0"><span>${esc((uwOf(i)||['unid.'])[0])}</span></div>
     <div class="gin"><input type="number" value="${i.g?r0(i.g):''}" data-f="g" inputmode="decimal" aria-label="Gramos" placeholder="0"><span>g</span></div>
     <button class="x" data-rm="${n}" aria-label="Quitar">×</button>
     ${withGrp?`<select data-f="grp" aria-label="Tipo de alimento">${grpOpts}</select>`:''}
     <div class="r2"><label class="hr">🕒 <input type="time" data-f="h" value="${esc(i.h||'')}" aria-label="Hora en que lo comiste"></label>
-    <span class="k">${i.b?`<b>${r0(i.k)} kcal</b> · P ${r1(i.p)} g · H ${r1(i.c)} g · G ${r1(i.f)} g`:i.n?'No está en la lista: elegí una opción para calcular calorías':''}</span></div></div>`}
+    <span class="k">${uwOf(i)?`1 ${esc(uwOf(i)[0])} = ${String(r1(uwOf(i)[1])).replace('.',',')} g · `:i.n?'Sin peso por unidad: cargá los gramos · ':''}${i.b?`<b>${r0(i.k)} kcal</b> · P ${r1(i.p)} g · H ${r1(i.c)} g · G ${r1(i.f)} g`:i.n?'No está en la lista: elegí una opción para calcular calorías':''}</span></div></div>`}
 function renderSheet(){
   const m=MEALS.find(x=>x.id===S.meal);const mi=MEALS.indexOf(m);
   const tot=sumI(S.items),MT=mealTarget(m);const ev=evalMeal(m,S.items);
   $('#sSum').innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-end"><span><span class="big">${r0(tot.k)}</span> <span class="mute">${MT.k?'de '+r0(MT.k)+' kcal del plan':'kcal (el plan es solo agua)'}</span></span><span class="mute num">P ${r0(tot.p)} · H ${r0(tot.c)} · G ${r0(tot.f)} g</span></div>
     <div class="trk" style="margin-top:8px"><i class="${MT.k&&tot.k>MT.k*1.15||(!MT.k&&tot.k)?'over':''}" style="width:${MT.k?Math.min(tot.k/MT.k*100,100):tot.k?100:0}%"></i></div>`;
-  $('#sPlanHint').textContent=m.sub+'. Elegí qué comiste en cada tipo y cuántos gramos (en cocido).';
+  $('#sPlanHint').textContent=m.sub+'. Elegí qué comiste en cada tipo y completá unidades o gramos: el otro se calcula solo.';
   const mine=new Set(m.groups.map(g=>g.grp));
   $('#sGroups').innerHTML=(m.noCarb?'<div class="banner">A la noche tu plan evita los hidratos: arroz, fideos, papa, batata y choclo.</div>':'')+(m.groups.map((g,gi)=>{const e=ev.find(x=>x.grp===g.grp);
     const rows=S.items.map((i,n)=>i.grp===g.grp?rowHtml(i,n,false):'').join('');
@@ -488,7 +503,7 @@ function renderSug(){
   $('#recipes').innerHTML=RECIPES.filter(r=>r.for.includes(rTab)).map((r,ri)=>{const items=recipeFor(r,rTab);const s=sumI(items),MT=mealTarget(MEALS.find(x=>x.id===rTab));
     return `<article class="card rc"><h3>${esc(r.n)}</h3>
       <div class="row" style="margin-top:4px"><span class="pill ok">${r0(s.k)} kcal${MT.k?' de '+r0(MT.k):''}</span><span class="mute num">P ${r0(s.p)} · H ${r0(s.c)} · G ${r0(s.f)} g</span></div>
-      <ul>${items.map(i=>`<li><span>${i.u?esc(String(i.u).replace('.',','))+' '+esc(unitOf(i.n)[0])+' · ':''}${esc(i.n.replace(/\s*\(1 [^)]*\)/,''))}</span><span>${r0(i.g)} g · ${r0(i.k)} kcal</span></li>`).join('')}</ul>
+      <ul>${items.map(i=>`<li><span>${i.u?esc(String(i.u).replace('.',','))+' '+esc((uwOf(i)||['u'])[0])+' · ':''}${esc(i.n.replace(/\s*\(1 [^)]*\)/,''))}</span><span>${r0(i.g)} g · ${r0(i.k)} kcal</span></li>`).join('')}</ul>
       <ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
       <button class="btn" style="width:100%;margin-top:12px" data-load="${RECIPES.indexOf(r)}">Cargar en ${esc(MEALS.find(x=>x.id===rTab).n)}</button></article>`}).join('');
   renderPlan();
@@ -565,16 +580,16 @@ document.addEventListener('click',e=>{
   else if(d.load!=null){const r=RECIPES[+d.load];openSheet(rTab,recipeFor(r,rTab))}
   else if(d.addg){readEds();S.items.push({n:'',g:0,grp:d.addg,k:0,p:0,c:0,f:0,h:S.hh});renderSheet();const l=[...document.querySelectorAll(`#sheet .ed2 [list="fl-${d.addg}"]`)];l[l.length-1]?.focus()}
   else if(d.rm!=null){readEds();S.items.splice(+d.rm,1);renderSheet()}
-  else if(d.q){readEds();const[grp,mi,gi,k]=d.q.split('|');const o=MEALS[+mi].groups[+gi].opts[+k];const lead=/^(\d+)/.exec(o[0]);const it={n:o[0],g:o[1],grp,k:o[2],p:o[3],c:o[4],f:o[5],src:'plan',h:S.hh,u:lead?+lead[1]:0};setBase(it,o[2],o[3],o[4],o[5],o[1]);S.items.push(it);renderSheet()}
+  else if(d.q){readEds();const[grp,mi,gi,k]=d.q.split('|');const o=MEALS[+mi].groups[+gi].opts[+k];const uw=planUnit(o);const it={n:o[0],g:o[1],grp,k:o[2],p:o[3],c:o[4],f:o[5],src:'plan',h:S.hh,uw,u:Math.round(o[1]/uw[1]*10)/10};setBase(it,o[2],o[3],o[4],o[5],o[1]);S.items.push(it);renderSheet()}
 });
 $('#sheet').addEventListener('change',e=>{if(!S)return;if(e.target.id==='sHora'){S.hh=e.target.value;readEds();for(const i of S.items)if(!i.h)i.h=S.hh;renderSheet();return}const tg=e.target.dataset.tg;
   if(tg){setTgt(S.meal,tg,e.target.value);readEds();renderSheet();return}
   const ed=e.target.closest('.ed2');if(!ed)return;const i=S.items[+ed.dataset.i];if(!i)return;const f=e.target.dataset.f;
-  if(f==='u'){const u=parseFloat(String(e.target.value).replace(',','.'))||0;i.u=u;const uw=unitOf(i.n);
+  if(f==='u'){const u=parseFloat(String(e.target.value).replace(',','.'))||0;i.u=u;const uw=uwOf(i);
     if(uw&&u>0){if(!i.b&&i.g>0&&i.k)setBase(i,i.k,i.p,i.c,i.f,i.g);i.g=Math.round(u*uw[1]*10)/10;calc(i)}
     readEds();i.u=u;if(uw&&u>0){i.g=Math.round(u*uw[1]*10)/10;calc(i)}renderSheet();return}
   if(f==='g'){const g=parseFloat(String(e.target.value).replace(',','.'))||0;if(!i.b&&i.g>0&&i.k)setBase(i,i.k,i.p,i.c,i.f,i.g);i.g=g;calc(i);readEds();i.g=g;calc(i);syncU(i);renderSheet();return}
-  else if(f==='n'){const fd=findFood(e.target.value);i.n=e.target.value.trim();if(fd){i.grp=fd[1];setBase(i,fd[3],fd[4],fd[5],fd[6],100);const uw=unitOf(fd[0]);if(uw&&i.u>0)i.g=Math.round(i.u*uw[1]*10)/10;else if(!i.g)i.g=fd[2];calc(i);if(!(i.u>0))syncU(i)}else{delete i.b;i.k=i.p=i.c=i.f=0}
+  else if(f==='n'){const fd=findFood(e.target.value);i.n=e.target.value.trim();if(fd){i.grp=fd[1];setBase(i,fd[3],fd[4],fd[5],fd[6],100);delete i.uw;const uw=unitOf(fd[0]);if(uw&&i.u>0)i.g=Math.round(i.u*uw[1]*10)/10;else if(!i.g)i.g=fd[2];calc(i);if(!(i.u>0))syncU(i)}else{delete i.b;delete i.uw;i.k=i.p=i.c=i.f=0}
     const sel=ed.querySelector('[data-f=grp]');if(sel&&fd)sel.value=fd[1]}
   else if(f==='grp'){i.grp=e.target.value}
   else if(f==='h'){i.h=e.target.value;return}
